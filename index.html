@@ -1029,6 +1029,21 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
       a.sections=mergeList(a.sections||[],b.sections||[],ctx,(x,y)=>{x.pages=mergeList(x.pages||[],y.pages||[],ctx)})});
     return r;
   }
+  /* Fusión de un bloque de página escrito por otro dispositivo: se aplica solo lo que cambió aquí
+     (lo borrado y lo añadido respecto a la última versión conocida) sobre lo que hay ahora en el servidor,
+     para no borrar lo que el otro dispositivo haya escrito entretanto. */
+  function canon(o){return JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>(r[x]=v[x],r),{}):v)}
+  function merge3(theirs,base,mine){
+    const cnt=new Map(),inc=(m,k,d)=>m.set(k,(m.get(k)||0)+d);
+    for(const o of base)inc(cnt,canon(o),1);
+    const added=[];for(const o of mine){const k=canon(o);if(cnt.get(k)>0)inc(cnt,k,-1);else added.push(o)}
+    const removed=cnt; /* lo que quedaba de base y ya no está aquí */
+    const out=[];for(const o of theirs){const k=canon(o);if(removed.get(k)>0){inc(removed,k,-1);continue}out.push(o)}
+    const have=new Map();for(const o of out)inc(have,canon(o),1);
+    for(const o of added){const k=canon(o);if(have.get(k)>0){inc(have,k,-1);continue}out.push(o)}
+    return out;
+  }
+  let chunkMergedCb=null;
   function Supa(sb,uid){
     const C=KEY+'-u-'+uid.slice(0,8);
     const cache={
@@ -1049,7 +1064,18 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
         await q(sb.from('trees').upsert({user_id:uid,data:t,sid:t.sid||null,updated_at:nowIso()}));
         knownT=t.t;baseIds=treeIds(t);
       },
-      chunk:(pid,cid,b)=>q(sb.from('chunks').upsert({user_id:uid,page_id:pid,chunk_id:cid,items:b.items||[],sid:b.sid||null,updated_at:nowIso()})),
+      chunk:async(pid,cid,b)=>{
+        let items=b.items||[];
+        if(b.base){
+          const row=await q(sb.from('chunks').select('items').eq('user_id',uid).eq('page_id',pid).eq('chunk_id',cid).maybeSingle());
+          const merged=merge3((row&&row.items)||[],b.base,items);
+          if(canon(merged)!==canon(items)&&chunkMergedCb)chunkMergedCb(pid,cid,merged);
+          items=merged;
+        }
+        if(b.base&&!items.length)await q(sb.from('chunks').delete().eq('user_id',uid).eq('page_id',pid).eq('chunk_id',cid));
+        else await q(sb.from('chunks').upsert({user_id:uid,page_id:pid,chunk_id:cid,items,sid:b.sid||null,updated_at:nowIso()}));
+        if(b.base){const o=cache.pg(pid);if(items.length)o[cid]={items,sid:b.sid};else delete o[cid];cache.setPg(pid,o)}
+      },
       delChunk:(pid,cid)=>q(sb.from('chunks').delete().eq('user_id',uid).eq('page_id',pid).eq('chunk_id',cid)),
       pm:(pid,o)=>q(sb.from('page_meta').upsert({user_id:uid,page_id:pid,size:o.size||'A4',orient:o.orient||'p',sid:o.sid||null,updated_at:nowIso()})),
       delPage:async pid=>{await q(sb.from('chunks').delete().eq('user_id',uid).eq('page_id',pid));await q(sb.from('page_meta').delete().eq('user_id',uid).eq('page_id',pid))}
@@ -1880,16 +1906,26 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     fn(groups);
     S.items=[];for(const id of [...groups.keys()].sort())S.items.push(...groups.get(id));S.items.push(...loose);
   }
+  chunkMergedCb=(pid,cid,items)=>{if(pid!==curPid)return;
+    regroup(groups=>{const its=items.map(o=>deser(o,cid));if(its.length){groups.set(cid,its);lastWritten.set(cid,its.slice());chunkSize.set(cid,JSON.stringify(items).length)}else{groups.delete(cid);lastWritten.delete(cid)}});
+    rebaseHistory(new Set([cid]));sel=sel.filter(it=>S.items.includes(it));updatePageH();redraw()};
   let hintAt=0;function loadingHint(){if(Date.now()-hintAt>4000){hintAt=Date.now();toast(L('La página aún se está cargando: espera un momento para escribir.'))}}
+  /* Lo que llega de otro dispositivo se incorpora también al historial de deshacer, en vez de borrarlo */
+  function rebaseHistory(changed){
+    if(!changed.size)return;
+    const now=new Map();for(const it of S.items)if(changed.has(it.c)){if(!now.has(it.c))now.set(it.c,[]);now.get(it.c).push(it)}
+    const rb=L=>{const out=L.filter(it=>!changed.has(it.c));for(const cid of changed){const g=now.get(cid);if(g)out.push(...g)}return out};
+    for(const a of S.undo.concat(S.redo)){a.before=rb(a.before);a.after=rb(a.after)}
+  }
   function onChunks(changes,first,meta){
-    let touched=false;const wasLoaded=pageLoaded;
+    let touched=false;const wasLoaded=pageLoaded,changed=new Set();
     regroup(groups=>{
       for(const ch of changes){
         maxChunk=Math.max(maxChunk,chunkNum(ch.id));
-        if(ch.type==='removed'){if(!lastWritten.has(ch.id))continue;groups.delete(ch.id);lastWritten.delete(ch.id);chunkSize.delete(ch.id);touched=true;continue}
+        if(ch.type==='removed'){if(!lastWritten.has(ch.id))continue;groups.delete(ch.id);lastWritten.delete(ch.id);chunkSize.delete(ch.id);touched=true;changed.add(ch.id);continue}
         if(wasLoaded&&ch.data&&ch.data.sid===SID)continue;
         const raw=(ch.data&&ch.data.items)||[];const items=raw.map(o=>deser(o,ch.id));
-        groups.set(ch.id,items);lastWritten.set(ch.id,items.slice());chunkSize.set(ch.id,JSON.stringify(raw).length);touched=true;
+        groups.set(ch.id,items);lastWritten.set(ch.id,items.slice());chunkSize.set(ch.id,JSON.stringify(raw).length);touched=true;changed.add(ch.id);
       }
     });
     /* La página solo se da por cargada con datos definitivos del servidor, no de caché:
@@ -1898,7 +1934,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
       maybeInitFormat();if(S.items.some(it=>!it.c))save()}
     if(touched){
       dropEndedGhosts();
-      if(wasLoaded){S.undo=[];S.redo=[];syncHistory()}
+      if(wasLoaded){rebaseHistory(changed);syncHistory()}
       sel=sel.filter(it=>S.items.includes(it));updatePageH();redraw();
     }else if(first)redraw();
   }
@@ -1932,9 +1968,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     for(const cid of all){
       const arr=groups.get(cid)||[],prev=lastWritten.get(cid);
       if(prev&&prev.length===arr.length&&prev.every((x,i)=>x===arr[i]))continue;
-      if(!arr.length){lastWritten.delete(cid);chunkSize.delete(cid);enqueue(pid+'/'+cid,()=>st.deleteChunk(pid,cid));continue}
-      const body=arr.map(ser);lastWritten.set(cid,arr.slice());chunkSize.set(cid,JSON.stringify(body).length);
-      const doc={items:body,sid:SID,t:Date.now()};
+      const foreign=!cid.endsWith('_'+SID.slice(0,6))&&prev&&st===store&&store.name==='cloud';
+      if(!arr.length&&!foreign){lastWritten.delete(cid);chunkSize.delete(cid);enqueue(pid+'/'+cid,()=>st.deleteChunk(pid,cid));continue}
+      const body=arr.map(ser);
+      if(arr.length){lastWritten.set(cid,arr.slice());chunkSize.set(cid,JSON.stringify(body).length)}else{lastWritten.delete(cid);chunkSize.delete(cid)}
+      const doc={items:body,sid:SID,t:Date.now()};if(foreign)doc.base=prev.map(ser);
       enqueue(pid+'/'+cid,()=>st.writeChunk(pid,cid,doc));
     }
   }
@@ -3933,6 +3971,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     const ae=document.activeElement;if(editor||(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT')))return;
     const mod=e.metaKey||e.ctrlKey;
     if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
+    else if(mod&&!e.shiftKey&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}
     else if(mod&&e.key.toLowerCase()==='c'&&sel.length){e.preventDefault();copySel()}
     else if(mod&&e.key.toLowerCase()==='d'&&sel.length){e.preventDefault();copySel();pasteClip()}
     else if((e.key==='Delete'||e.key==='Backspace')&&sel.length){e.preventDefault();deleteSel()}
@@ -4067,9 +4106,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     }finally{$('authGo').disabled=false;$('authGo').textContent='Entrar'}
   });
   let signingOut=false;
-  $('authOut').addEventListener('click',async()=>{signingOut=true;
+  $('authOut').addEventListener('click',async()=>{
     flushPage();
     if(store.name==='cloud'&&store.hasDirty()&&!confirmOut())return;
+    signingOut=true;
     try{if(store.name==='cloud')store.clearCache()}catch(e){}
     try{await sb.auth.signOut({scope:'local'})}catch(e){}
     ls.del('tinta-auth');location.reload();
