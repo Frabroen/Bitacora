@@ -1,6 +1,6 @@
 /* Guarda la app en el dispositivo para que abra aunque no haya conexión.
    Siempre intenta la versión nueva primero; si no hay red, usa la guardada. */
-const CACHE = 'bitacora-app-v26';
+const CACHE = 'bitacora-app-v27';
 const SHELL = ['./', 'index.html', 'config.js', 'supabase.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

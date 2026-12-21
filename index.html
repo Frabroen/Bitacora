@@ -370,7 +370,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   border-bottom:1.5px solid transparent;padding:2px 0;outline:none;-webkit-user-select:text;user-select:text}
 .titlebox input:focus{border-bottom-color:var(--accent)}
 .titlebox input::placeholder{color:#a5afbd}
-.pgdate{font-size:12px;color:var(--muted);margin-top:2px}
+.pgdate{display:block;pointer-events:auto;font:inherit;font-size:12px;color:var(--muted);margin-top:2px;padding:0;border:0;background:none;text-align:left;cursor:pointer;border-radius:4px}
+.pgdate:hover{color:var(--ink);background:rgba(27,36,51,.05)}
+.pgdate.small{font-size:9.5px}
+.pgdate[hidden]{display:none}
+.datepop{min-width:190px}.datepop[hidden]{display:none}
 .hint{position:absolute;left:0;top:0;font-size:15px;color:#8f9aa9;pointer-events:none;line-height:32px;transform-origin:0 0}
 .loading{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--muted);pointer-events:none;z-index:3}
 .vbar{position:absolute;right:3px;top:6px;bottom:6px;width:10px;z-index:3;pointer-events:none}
@@ -554,7 +558,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
       <canvas id="live"></canvas>
       <div class="titlebox" id="titlebox">
         <input id="pgTitle" placeholder="Sin título" aria-label="Título de la página" autocomplete="off">
-        <div class="pgdate" id="pgDate"></div>
+        <button type="button" class="pgdate" id="pgDate" title="Tamaño de la fecha o quitarla"></button>
       </div>
       <div class="hint" id="hint" hidden>Escribe con el Apple Pencil, desplázate con un dedo y acerca o aleja con dos: la página crece hoja a hoja a medida que escribes. Para trazar recto, mantén el lápiz quieto al final del trazo o usa la Regla. Mantén pulsada una herramienta para cambiar su grosor.</div>
       <div class="loading" id="loading" hidden>Cargando página…</div>
@@ -652,6 +656,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   </div>
 </div>
 
+<div class="rowmenu datepop" id="datePop" hidden role="menu">
+  <button id="dpSize">Fecha más pequeña</button>
+  <button id="dpHide" class="del">Quitar fecha</button>
+</div>
 <div class="rowmenu" id="rowmenu" hidden role="menu">
   <div id="rmActions" style="display:grid;gap:2px">
     <button id="rmNew" hidden>Nuevo cuaderno</button>
@@ -661,6 +669,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     <button id="rmIndent" hidden>Convertir en subpágina</button>
     <button id="rmOutdent" hidden>Subir de nivel</button>
     <button id="rmColor" hidden>Cambiar color</button>
+    <button id="rmDate" hidden>Mostrar fecha</button>
     <button id="rmWork" class="rmwork" hidden aria-pressed="false"><span class="wbox"></span><span class="wl">Cuaderno de trabajo (Work)</span></button>
     <button id="rmDel" class="del">Eliminar</button>
   </div>
@@ -780,7 +789,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     'Fase / hito':['Phase / milestone','Fase / milepæl'],'Inicio':['Start','Start'],'Fin':['End','Slut'],'Estado':['Status','Status'],
     'Hacer fase principal':['Make main phase','Gør til hovedfase'],'Hacer subfase':['Make sub-phase','Gør til underfase'],'Nombre de la fase o hito':['Phase or milestone name','Navn på fase eller milepæl'],
     'Vacío = hito de un día':['Empty = one-day milestone','Tom = milepæl på én dag'],'Fijo':['Fixed','Fast'],'Estimado':['Estimated','Estimeret'],'Pendiente (sin fin)':['Pending (no end)','Afventer (ingen slut)'],
-    '+ Fase':['+ Phase','+ Fase'],'+ Hito':['+ Milestone','+ Milepæl'],'Hoy':['Today','I dag'],'La página aún se está cargando: espera un momento para escribir.':['The page is still loading: wait a moment before writing.','Siden indlæses stadig: vent et øjeblik, før du skriver.'],'Sincronizado · sin directo':['Synced · not live','Synkroniseret · ikke live'],
+    '+ Fase':['+ Phase','+ Fase'],'+ Hito':['+ Milestone','+ Milepæl'],'Hoy':['Today','I dag'],'Fecha más pequeña':['Smaller date','Mindre dato'],'Fecha de tamaño normal':['Normal-size date','Dato i normal størrelse'],'Quitar fecha':['Remove date','Fjern dato'],'Mostrar fecha':['Show date','Vis dato'],
+    'Tamaño de la fecha o quitarla':['Date size, or remove it','Datoens størrelse, eller fjern den'],
+    'Fecha quitada. Para volver a mostrarla: menú ••• de la página → Mostrar fecha.':['Date removed. To show it again: the page ••• menu → Show date.','Dato fjernet. Vis den igen: sidens •••-menu → Vis dato.'],'La página aún se está cargando: espera un momento para escribir.':['The page is still loading: wait a moment before writing.','Siden indlæses stadig: vent et øjeblik, før du skriver.'],'Sincronizado · sin directo':['Synced · not live','Synkroniseret · ikke live'],
     'La conexión en directo no está disponible en esta red: los cambios se comprueban cada pocos segundos.':['The live connection is not available on this network: changes are checked every few seconds.','Live-forbindelsen er ikke tilgængelig på dette netværk: ændringer tjekkes med få sekunders mellemrum.'],'Sesión caducada · Entrar':['Session expired · Sign in','Sessionen er udløbet · Log ind'],'Reintentar ahora':['Retry now','Prøv igen nu'],'Reintentando…':['Retrying…','Prøver igen…'],
     'Último error':['Last error','Seneste fejl'],'cambio pendiente de subir.':['change waiting to upload.','ændring venter på at blive uploadet.'],'cambios pendientes de subir.':['changes waiting to upload.','ændringer venter på at blive uploadet.'],
     'La sesión de este dispositivo ha caducado o se cerró desde otro dispositivo. Vuelve a entrar: lo que tengas sin subir se subirá después.':['The session on this device has expired or was closed from another device. Sign in again: anything not yet uploaded will be uploaded afterwards.','Sessionen på denne enhed er udløbet eller blev lukket fra en anden enhed. Log ind igen: alt, der ikke er uploadet endnu, uploades bagefter.'],'Seguir':['Follow','Følg'],'Dejar de seguir':['Stop following','Stop med at følge'],'Siguiendo a':['Following','Følger'],'otro dispositivo':['another device','en anden enhed'],
@@ -1283,7 +1294,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   let lastPaper=ls.get(OLD+'-paper-last',null)||(()=>{try{return localStorage.getItem(OLD+'-paper')||'lines'}catch(e){return 'lines'}})();
   if(!nav.last)nav.last={};if(!nav.lastSec)nav.lastSec={};
   const defaultSize=()=>{try{return(T&&T.notebooks&&T.notebooks.length&&nbOf().size)||'A4'}catch(e){return 'A4'}};
-  const newPage=()=>({id:rid(),title:'',paper:'blank',size:defaultSize(),created:Date.now(),updated:Date.now()});
+  const newPage=()=>{const p={id:rid(),title:'',paper:'blank',size:defaultSize(),created:Date.now(),updated:Date.now()};
+    try{if(localStorage.getItem('bitacora-datesize')==='s')p.dsz='s'}catch(e){}return p};
   const newSection=(name,i,prj)=>({id:rid(),name,color:COLORS[i%COLORS.length],prj,pages:[newPage()]});
   const newProject=(name,i)=>({id:rid(),name,color:COLORS[i%COLORS.length]});
   const COVERS=['#2f5d8a','#c4352b','#1f8a55','#e0a23a','#7a4bc4','#2b2f36','#b0336f','#2f9c95','#8b5e3c','#d9734e'];
@@ -1728,6 +1740,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   function openRowMenu(kind,id,anchor,renameNow){
     const m=$('rowmenu');rm={kind,id,armed:false};
     $('rmNew').hidden=true;$('rmColor').hidden=kind==='pg';
+    {const pg=kind==='pg'?secOf(nbOf()).pages.find(p=>p.id===id):null;$('rmDate').hidden=!(pg&&pg.nodate)}
     $('rmWork').hidden=kind!=='nb';if(kind==='nb'){const n=T.notebooks.find(x=>x.id===id);$('rmWork').setAttribute('aria-pressed',n&&n.work?'true':'false')}
     $('rmColor').textContent=kind==='nb'?'Color de portada':kind==='prj'?'Color del proyecto':'Color de la sección';
     const del=$('rmDel');del.classList.remove('armed');
@@ -1783,6 +1796,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
     $('rmActions').hidden=true;pal.hidden=false;
   }
   $('rmColor').addEventListener('click',showPalette);
+  $('rmDate').addEventListener('click',()=>{const t=target();if(!t||rm.kind!=='pg')return;delete t.nodate;saveTree(0);closeRowMenu();if(t.id===curPid)applyMeta()});
   $('rmWork').addEventListener('click',()=>{const t=target();if(!t||rm.kind!=='nb')return;if(t.work)delete t.work;else t.work=true;
     $('rmWork').setAttribute('aria-pressed',t.work?'true':'false');saveTree(0);renderSide();renderLibrary();if(pview&&pview.kind==='master')renderView()});
   $('rmDel').addEventListener('click',()=>{
@@ -1809,6 +1823,22 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   $('pgTitle').addEventListener('input',e=>{const m=curMeta();if(!m)return;m.title=e.target.value;saveTree(800);
     const row=$('pgList').querySelector(`.row[data-id="${m.id}"] .tt`);if(row)row.textContent=m.title||'Sin título'});
   $('pgTitle').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+  /* Fecha de la página: al tocarla se puede hacer más pequeña o quitar */
+  function closeDatePop(){$('datePop').hidden=true}
+  $('pgDate').addEventListener('pointerdown',e=>e.stopPropagation());
+  $('pgDate').addEventListener('click',e=>{
+    e.stopPropagation();const m=curMeta();if(!m)return;const d=$('datePop');
+    if(!d.hidden){closeDatePop();return}
+    $('dpSize').textContent=m.dsz==='s'?L('Fecha de tamaño normal'):L('Fecha más pequeña');
+    d.hidden=false;const r=$('pgDate').getBoundingClientRect();
+    d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.left))+'px';d.style.top=Math.min(innerHeight-d.offsetHeight-8,r.bottom+6)+'px';
+  });
+  $('dpSize').addEventListener('click',()=>{const m=curMeta();if(!m)return;if(m.dsz==='s')delete m.dsz;else m.dsz='s';
+    try{localStorage.setItem('bitacora-datesize',m.dsz||'')}catch(e){}saveTree(0);applyMeta();closeDatePop()});
+  $('dpHide').addEventListener('click',()=>{const m=curMeta();if(!m)return;m.nodate=true;saveTree(0);applyMeta();closeDatePop();
+    toast(L('Fecha quitada. Para volver a mostrarla: menú ••• de la página → Mostrar fecha.'))});
+  document.addEventListener('pointerdown',e=>{if(!$('datePop').hidden&&!e.target.closest('#datePop'))closeDatePop()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDatePop()});
 
   /* =====================================================================
      PÁGINA ACTUAL: carga, bloques y guardado
@@ -1843,7 +1873,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
   function applyMeta(){
     const m=curMeta();if(!m)return;
     if(document.activeElement!==$('pgTitle'))$('pgTitle').value=m.title||'';
-    $('pgDate').textContent=pageDateText(m);
+    $('pgDate').textContent=pageDateText(m);$('pgDate').hidden=!!m.nodate;$('pgDate').classList.toggle('small',m.dsz==='s');
     if((m.paper||'lines')!==paperType){paperType=m.paper||'lines';paperKey='';schedule()}
     document.querySelectorAll('[data-paper]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.paper===paperType?'true':'false'));
     syncFmtButtons();
@@ -3652,7 +3682,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
       x.save();x.beginPath();x.rect(0,y0,EW,sliceH);x.clip();paintPaper(x,(meta&&meta.paper)||'lines',y0,y0+sliceH,EW,sliceH);x.restore();
       x.save();x.beginPath();x.rect(0,y0,EW,sliceH);x.clip();
       if(s===0&&meta){x.save();x.fillStyle='#1b2433';x.font=`600 24px ${FONT}`;x.textBaseline='top';x.fillText(meta.title||L('Sin título'),88,12);
-        x.fillStyle='#5d6878';x.font=`12px ${FONT}`;x.fillText(fmtLong(meta.created),88,46);x.restore()}
+        if(!meta.nodate){x.fillStyle='#5d6878';x.font=`${meta.dsz==='s'?9.5:12}px ${FONT}`;x.fillText(fmtLong(meta.created),88,46)}x.restore()}
       drawRegion(x,items,0,y0,EW,sliceH);x.restore();
       add(c,f[0]*72/25.4,f[1]*72/25.4);
     }
